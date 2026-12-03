@@ -1,13 +1,13 @@
 classdef TaskVehicleAltitudeMin < Task
     properties
         feedGain = 0.5;
-        altMin = 12.0;
-        buffer = 2.0;
+        altMin = 10.0;
+        buffer = 4.0;
     end
     
     methods
         function updateReference(obj, robot)
-            if isnan(robot.altitude)
+            if isnan(robot.altitude) || robot.altitude > 50
                 obj.xdotbar = 0;
             else
                 err_w = obj.altMin - robot.altitude; 
@@ -21,7 +21,7 @@ classdef TaskVehicleAltitudeMin < Task
         end
         
         function updateActivation(obj, robot)
-            if isnan(robot.altitude)
+            if isnan(robot.altitude) || robot.altitude > 50
                 obj.A = 0;
             else
                 obj.A = DecreasingBellShapedFunction(...

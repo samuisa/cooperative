@@ -4,7 +4,7 @@ classdef TaskTool < Task
     % The task drives the tool frame vTt toward the goal frame vTg. Both frames are expressed relative to the vehicle, so the resulting error, reference velocity and Jacobian use a consistent vehicle-frame representation. All six components are permanently active.
 
     properties
-        feedbackGain = 0.2        % Proportional gain that converts Cartesian error into a velocity reference [1/s].
+        feedbackGain = 0.8        % Proportional gain that converts Cartesian error into a velocity reference [1/s].
         maxAngularVelocity = 0.2  % Maximum absolute component of the angular velocity reference [rad/s].
         maxLinearVelocity = 0.2   % Maximum absolute component of the linear velocity reference [m/s].
     end
@@ -45,10 +45,11 @@ classdef TaskTool < Task
             Jt_a  = Ste * [robot.vTb(1:3,1:3) zeros(3,3); zeros(3,3) robot.vTb(1:3,1:3)] * bJe;
 
             % Vehicle motion affects the tool both directly and through the lever arm from the vehicle origin to the tool position.
-            Jt_v = [zeros(3) eye(3); eye(3) -skew(robot.vTt(1:3,4))];
+            % Jt_v = [zeros(3) eye(3); eye(3) -skew(robot.vTt(1:3,4))];
 
             % Concatenate according to ydot = [q_dot; v_nu].
-            obj.J = [Jt_a Jt_v];
+            % obj.J = [Jt_a Jt_v];
+            obj.J = [Jt_a zeros(6,6)];
         end
 
         function updateActivation(obj, robot)

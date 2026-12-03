@@ -180,10 +180,10 @@ Initialize the vehicle far away from the seafloor. An example position could be:
 
 Goal: Implement a vehicle altitude control task, adding the proper Jacobian variable, its activation function, and the desired reference rate.
 Test the functioning of the position/attitude vehicle control tasks together with the minimum altitude in two situations:
-1) one where the desired position is too close to seafloor, for example
-[12.2025 37.3748 -39.8860]
-2) one where the desired position is instead far away from the seafloor, for example
-[10.5 37.5 -38]
++ one where the desired position is too close to seafloor, for example
+  [12.2025 37.3748 -39.8860]
++ one where the desired position is instead far away from the seafloor, for example
+  [10.5 37.5 -38]
 
 == Solution
 

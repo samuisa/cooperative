@@ -1,16 +1,20 @@
 classdef TaskVehicleMisalignment< Task
     properties
         feedGain = 1.5;
-        max_err = 0.20;
+        min_err = 0.01;
+        max_err = 0.05;
     end
     methods
         function updateReference(obj, robot)
+                        
+            x_v = robot.wTv(1:3, 1);
+
+            dx  = robot.goalPosition(1) - robot.eta(1);
+            dy  = robot.goalPosition(2) - robot.eta(2);
+            yaw = atan2(dy, dx);
             
-            z_v = robot.wTv(1:3, 3);
-            
-            z_w = [0; 0; 1];
-            
-            err = cross(z_v, z_w);
+            u_w = [cos(yaw); sin(yaw); 0];
+            err = cross(x_v, u_w);
             
             obj.xdotbar = obj.feedGain * err;
         end
@@ -23,20 +27,16 @@ classdef TaskVehicleMisalignment< Task
         end
         
         function updateActivation(obj, robot)
-
-            z_v = robot.wTv(1:3, 3);
-            z_w = [0; 0; 1];
-
-            misalignment_norm = norm(cross(z_v, z_w));
-            
-            % activation logic:
-            % if the norm of misalignment error is > 0.2 task is ACTIVATED
-            % otherwise it gets DEACTIVATED
-            if misalignment_norm >= obj.max_err
-                a = 1; % activation
-            else
-                a = 0; % deactivation
-            end
+            x_v = robot.wTv(1:3, 1);
+        
+            dx  = robot.goalPosition(1) - robot.eta(1);
+            dy  = robot.goalPosition(2) - robot.eta(2);
+            yaw = atan2(dy, dx);
+        
+            u_w = [cos(yaw); sin(yaw); 0];
+            misalignment_norm = norm(cross(x_v, u_w)); % scalare 1x1
+        
+            a = IncreasingBellShapedFunction(obj.min_err, obj.max_err, 0, 1, misalignment_norm);
             obj.A = a * eye(3);
         end
     end

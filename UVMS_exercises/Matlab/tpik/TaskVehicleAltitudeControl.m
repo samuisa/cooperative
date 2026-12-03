@@ -1,12 +1,12 @@
 classdef TaskVehicleAltitudeControl < Task
     properties
-        feedGain = 0.5;
-        targetAltitude = 0.0;
+        feedGain = 0.8;
+        targetAltitude = 0.05; % Altezza del frame {v} quando la base tocca il fondale
     end
     
     methods
         function updateReference(obj, robot)
-            if isnan(robot.altitude)
+            if isnan(robot.altitude) || robot.altitude > 50
                 obj.xdotbar = 0;
             else
                 err_w = obj.targetAltitude - robot.altitude; 
@@ -20,7 +20,7 @@ classdef TaskVehicleAltitudeControl < Task
         end
         
         function updateActivation(obj, robot)
-            if isnan(robot.altitude)
+            if isnan(robot.altitude) || robot.altitude > 50
                 obj.A = 0;
             else
                 obj.A = 1;

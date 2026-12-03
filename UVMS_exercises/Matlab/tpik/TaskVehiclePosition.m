@@ -1,6 +1,6 @@
 classdef TaskVehiclePosition < Task
     properties
-        feedGain = 0.5;
+        feedGain = 0.8;
         tolerance = 1e-3;
     end
     methods
@@ -16,12 +16,8 @@ classdef TaskVehiclePosition < Task
             obj.J = [zeros(3, 7), wRv, zeros(3, 3)];
         end
         
-        function updateActivation(obj, robot)
-            err_norm = norm(robot.vehicleGoalPosition - robot.eta(1:3));
-            
-            a = IncreasingBellShapedFunction(1e-3, 0.05, 0, 1, err_norm);
-            
-            obj.A = a * eye(3);
+        function updateActivation(obj, ~)
+            obj.A = eye(3);
         end
     end
 end
