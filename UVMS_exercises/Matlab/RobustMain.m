@@ -23,10 +23,7 @@ task_orientation      = TaskVehicleOrientation();
 task_tool             = TaskTool();
 task_stop             = TaskVehicleStop();
 
-% Azioni e lista unificata (sicurezza -> assetto -> posizione/quota)
-% safe_navigation_tasks = {task_altitude_min, task_misalignment, task_position, task_orientation};
-% landing_tasks         = {task_misalignment, task_orientation, task_altitude_control, task_position};
-% unified_list          = {task_altitude_min, task_altitude_control, task_misalignment, task_position, task_orientation};
+% Tasks and actions
 safe_navigation_tasks = {task_altitude_min, task_orientation, task_position};
 landing_tasks         = {task_misalignment, task_altitude_control, task_position};
 grasping_tasks        = {task_stop, task_altitude_control, task_misalignment, task_tool};
@@ -56,19 +53,9 @@ robotModel.setGoal(w_arm_goal_position, w_arm_goal_orientation, ...
 % Passa unified_list al logger per registrare tutti i task
 logger = SimulationLogger(ceil(endTime/dt)+1, robotModel, unified_list);
 
-% Storico per i grafici richiesti
-t_hist        = zeros(1, sim.maxSteps);
-alt_hist      = zeros(1, sim.maxSteps);
-z_hist        = zeros(1, sim.maxSteps);
-z_des_hist    = zeros(1, sim.maxSteps);
-misalign_hist = zeros(1, sim.maxSteps);
-t_switch      = NaN;
-
-tic
 for step = 1:sim.maxSteps
     robotModel.altitude = unity.receiveAltitude(robotModel);
 
-    % Transizione ad atterraggio solo a waypoint raggiunto e assetto stabilizzato
     xy_error = norm(robotModel.vehicleGoalPosition(1:2) - robotModel.eta(1:2));
     if xy_error < 0.05 && actionManager.currentActionName == "safe_navigation"
         disp('--- Waypoint Reached: Start landing ---\r');
@@ -82,7 +69,7 @@ for step = 1:sim.maxSteps
     logger.update(sim.time, sim.loopCounter);
 
     if robotModel.altitude < 0.06 && norm(v_nu) < 1e-3 && actionManager.currentActionName == "landing"
-        disp('--- Waypoint Reached: Start grasping ---\r');
+        disp('--- Waypoint Reached: Start grasping --- \n\r');
         actionManager.setCurrentAction("grasping");
     end
 
@@ -98,37 +85,3 @@ end
 
 logger.plotAll();
 delete(unity);
-
-%% --- Grafici specifici richiesti dal prof ---
-% Maschera i valori fuori scala del sensore (> 50 m) all'avvio
-alt_plot = alt_hist;
-alt_plot(alt_plot > 50) = NaN;
-
-% 1. Altitudine con soglie di attivazione + Profondità vs Profondità desiderata
-% figure('Name', 'Altitude and Depth');
-% subplot(2,1,1);
-% plot(t_hist, alt_plot, 'b', 'LineWidth', 1.5); hold on;
-% yline(task_altitude_min.altMin, '--r', 'altMin (10 m)');
-% yline(task_altitude_min.altMin + task_altitude_min.buffer, '--g', 'altMin + buffer (14 m)');
-% if ~isnan(t_switch), xline(t_switch, '--k', 'Landing'); end
-% ylim([0 18]);
-% ylabel('Altitude [m]'); grid on; title('Vehicle Altitude & Activation Bounds');
-% 
-% subplot(2,1,2);
-% plot(t_hist, z_hist, 'b', 'LineWidth', 1.5); hold on;
-% plot(t_hist, z_des_hist, '--r', 'LineWidth', 1.5);
-% if ~isnan(t_switch), xline(t_switch, '--k', 'Landing'); end
-% xlabel('Time [s]'); ylabel('Depth z [m]'); legend('Actual z', 'Desired z');
-% grid on; title('Depth vs Desired Depth');
-% 
-% % 2. Allineamento/assetto completato prima del touchdown
-% figure('Name', 'Alignment vs Landing');
-% yyaxis left;
-% plot(t_hist, misalign_hist, 'LineWidth', 1.5);
-% ylabel('Misalignment error [rad]');
-% yyaxis right;
-% plot(t_hist, alt_plot, 'LineWidth', 1.5);
-% ylim([0 18]);
-% ylabel('Altitude [m]');
-% if ~isnan(t_switch), xline(t_switch, '--k', 'Landing'); end
-% xlabel('Time [s]'); grid on; title('Alignment vs Altitude during Landing');
