@@ -74,12 +74,13 @@ rigidConstraintTask         = TaskRigidConstraint(leftArm, rightArm, "rigid cons
 
 jointLimitsLeft             = TaskJointLimits(leftArm, "left");
 jointLimitsRight            = TaskJointLimits(rightArm, "right");
+moveObjectTask              = TaskMoveObject(leftArm, rightArm, "move object");
 
-moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
+% moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
+moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, moveObjectTask};
 
 % phase 3, stop
-stopTask                    = TaskStop("stop motion");
-
+stopTask = TaskStop("stop");
 stopTasks                   = {minAltLeft, minAltRight, stopTask};
 
 % register actions
@@ -118,29 +119,19 @@ for step = 1:bimanualSystem.maxSteps
 
         if leftReached && rightReached
             rigidConstraintTask.computeGraspTransforms();
-
-            % Trasformazioni costanti tool -> oggetto al momento della presa
-            tTo_left  = leftArm.wTt \ leftArm.wTo;
-            tTo_right = rightArm.wTt \ rightArm.wTo;
-
-            % Nuovi goal dei due tool corrispondenti a wTog (wTg = wTog * inv(tTo))
-            wTg_left_move  = wTog / tTo_left;
-            wTg_right_move = wTog / tTo_right;
-
-            % Aggiorna wTg su entrambi i bracci per TaskTool
-            leftArm.setGoal(wTog(1:3, 4), wTog(1:3, 1:3), wTg_left_move(1:3, 4), wTg_left_move(1:3, 1:3));
-            rightArm.setGoal(wTog(1:3, 4), wTog(1:3, 1:3), wTg_right_move(1:3, 4), wTg_right_move(1:3, 1:3));
-
+            moveObjectTask.computeGraspTransforms();    
+                        
             actionManager.setCurrentAction("move object");
             phase = 2;
         end
 
     elseif phase == 2
-        wTo_current = leftArm.wTt * tTo_left;
+        wTo_current = leftArm.wTt * moveObjectTask.tLo;
         [objOriErr, objPosErr] = CartesianError(leftArm.wTog, wTo_current);
 
         if mod(step, round(1/dt)) == 0
             fprintf('object position: x %.2f, y %.2f, z %.2f\n', wTo_current(1, 4), wTo_current(2, 4), wTo_current(3, 4));
+            fprintf('object position: x %.2f, y %.2f, z %.2f\n', leftArm.wTt(1, 4), leftArm.wTt(2, 4), leftArm.wTt(3, 4));
         end
 
         if norm(objPosErr) < posTol && norm(objOriErr) < oriTol

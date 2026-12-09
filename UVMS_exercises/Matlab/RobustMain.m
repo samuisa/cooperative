@@ -16,7 +16,7 @@ unity = UnityInterface("127.0.0.1");
 
 % Tasks initialization
 task_position         = TaskVehiclePosition();
-task_misalignment     = TaskVehicleMisalignment();
+task_alignment        = TaskVehicleAlignmentToTarget();
 task_altitude_control = TaskVehicleAltitudeControl();
 task_altitude_min     = TaskVehicleAltitudeMin();
 task_orientation      = TaskVehicleOrientation();
@@ -25,9 +25,9 @@ task_stop             = TaskVehicleStop();
 
 % Tasks and actions
 safe_navigation_tasks = {task_altitude_min, task_orientation, task_position};
-landing_tasks         = {task_misalignment, task_altitude_control, task_position};
-grasping_tasks        = {task_stop, task_altitude_control, task_misalignment, task_tool};
-unified_list          = {task_stop, task_altitude_min, task_misalignment, task_orientation, task_altitude_control, task_position, task_tool};
+landing_tasks         = {task_alignment, task_altitude_control, task_position};
+grasping_tasks        = {task_stop, task_altitude_control, task_alignment, task_tool};
+unified_list          = {task_stop, task_altitude_min, task_alignment, task_orientation, task_altitude_control, task_position, task_tool};
 
 actionManager = ActionManager(robotModel);
 actionManager.dt = dt;

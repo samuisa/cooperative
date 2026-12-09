@@ -1,4 +1,4 @@
-classdef TaskVehicleMisalignment< Task
+classdef TaskVehicleAlignmentToTarget< Task
     properties
         feedGain = 1.5;
         min_err = 0.01;
@@ -34,7 +34,7 @@ classdef TaskVehicleMisalignment< Task
             yaw = atan2(dy, dx);
         
             u_w = [cos(yaw); sin(yaw); 0];
-            misalignment_norm = norm(cross(x_v, u_w)); % scalare 1x1
+            misalignment_norm = norm(cross(x_v, u_w));
         
             a = IncreasingBellShapedFunction(obj.min_err, obj.max_err, 0, 1, misalignment_norm);
             obj.A = a * eye(3);

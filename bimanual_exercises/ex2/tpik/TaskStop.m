@@ -1,5 +1,4 @@
 classdef TaskStop < Task
-    %TASKSTOP Fourteen-dimensional joint-space task setting all arm joint velocities to zero.
 
     methods
         function obj = TaskStop(taskName)
