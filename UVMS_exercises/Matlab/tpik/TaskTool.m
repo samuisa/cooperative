@@ -45,11 +45,11 @@ classdef TaskTool < Task
             Jt_a  = Ste * [robot.vTb(1:3,1:3) zeros(3,3); zeros(3,3) robot.vTb(1:3,1:3)] * bJe;
 
             % Vehicle motion affects the tool both directly and through the lever arm from the vehicle origin to the tool position.
-            % Jt_v = [zeros(3) eye(3); eye(3) -skew(robot.vTt(1:3,4))];
+            Jt_v = [zeros(3) eye(3); eye(3) -skew(robot.vTt(1:3,4))];
 
             % Concatenate according to ydot = [q_dot; v_nu].
-            % obj.J = [Jt_a Jt_v];
-            obj.J = [Jt_a zeros(6,6)];
+            obj.J = [Jt_a Jt_v];
+            % obj.J = [Jt_a zeros(6,6)];
         end
 
         function updateActivation(obj, robot)

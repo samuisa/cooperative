@@ -1,21 +1,16 @@
 classdef ActionManager < handle
     properties
-        dt (1,1) double = 0.005; 
-        transitionDuration (1,1) double = 2.0; % Transizione di 2 secondi
-        currentActionName (1,1) string = ""; 
+        dt (1,1) double = 0.005;
+        currentActionName (1,1) string = "";
     end
 
     properties (Access = private)
-        actions          
-        dofArm           
-        dofVehicle       
-        dof              
-        satMin           
-        satMax           
-        
-        unifyingTaskList cell = {}
-        previousActionName (1,1) string = ""
-        transitionTimer double = inf
+        actions
+        dofArm
+        dofVehicle
+        dof
+        satMin
+        satMax
     end
 
     properties (Constant, Access = private)
@@ -41,22 +36,13 @@ classdef ActionManager < handle
             actionName = string(actionName);
             obj.actions(actionName) = {taskStack};
         end
-        
-        function setUnifyingTaskList(obj, taskList)
-            obj.unifyingTaskList = taskList;
-        end
 
         function setCurrentAction(obj, actionName)
             actionName = string(actionName);
             if ~isKey(obj.actions, actionName)
                 error('ActionManager:UnknownAction', 'Action sconosciuta.');
             end
-            
-            if obj.currentActionName ~= "" && obj.currentActionName ~= actionName
-                obj.previousActionName = obj.currentActionName;
-            end
             obj.currentActionName = actionName;
-            obj.transitionTimer = 0.0;
         end
 
         function [v_nu, q_dot] = computeICAT(obj, robot)
@@ -64,23 +50,7 @@ classdef ActionManager < handle
                 error('ActionManager:NoActiveAction', 'Nessuna azione attiva.');
             end
 
-            obj.transitionTimer = obj.transitionTimer + obj.dt;
-
-            if isempty(obj.unifyingTaskList)
-                tasks = obj.actions{obj.currentActionName};
-            else
-                tasks = obj.unifyingTaskList;
-            end
-            
-            if ~isempty(obj.unifyingTaskList)
-                taskNames = cellfun(@class, tasks, 'UniformOutput', false);
-                currNames = cellfun(@class, obj.actions{obj.currentActionName}, 'UniformOutput', false);
-                if obj.previousActionName == ""
-                    prevNames = {};
-                else
-                    prevNames = cellfun(@class, obj.actions{obj.previousActionName}, 'UniformOutput', false);
-                end
-            end
+            tasks = obj.actions{obj.currentActionName};
 
             for i = 1:length(tasks)
                 tasks{i}.updateReference(robot);
@@ -88,38 +58,23 @@ classdef ActionManager < handle
                 tasks{i}.updateActivation(robot);
             end
 
-            ydotbar = zeros(obj.dof,1);
+            ydotbar = zeros(obj.dof, 1);
             Qp = eye(obj.dof);
             satMinRemaining = obj.satMin;
             satMaxRemaining = obj.satMax;
-            K = eye(obj.dof); 
-            
+            K = eye(obj.dof);
+
             for i = 1:length(tasks)
                 t = tasks{i};
-                
-                if ~isempty(obj.unifyingTaskList)
-                    inCurr = ismember(taskNames{i}, currNames);
-                    inPrev = ismember(taskNames{i}, prevNames);
-                    
-                    if inCurr && inPrev
-                        w = 1; 
-                    elseif inCurr
-                        w = IncreasingBellShapedFunction(0, obj.transitionDuration, 0, 1, obj.transitionTimer);
-                    elseif inPrev
-                        w = DecreasingBellShapedFunction(0, obj.transitionDuration, 0, 1, obj.transitionTimer);
-                    else
-                        w = 0; 
-                    end
-                    
-                    A_eff = t.A * w;
-                else
-                    A_eff = t.A;
-                end
-
-                [Qp, ydotbar, ~, ~, ~, satMinRemaining, satMaxRemaining] = iCAT_task(A_eff, t.J, Qp, ydotbar, t.xdotbar, t.lambda, t.threshold, t.gain, satMinRemaining, satMaxRemaining, obj.satMin, obj.satMax, K);
+                [Qp, ydotbar, ~, ~, ~, satMinRemaining, satMaxRemaining] = iCAT_task( ...
+                    t.A, t.J, Qp, ydotbar, t.xdotbar, t.lambda, t.threshold, t.gain, ...
+                    satMinRemaining, satMaxRemaining, obj.satMin, obj.satMax, K);
             end
 
-            [~, ydotbar] = iCAT_task(eye(obj.dof), eye(obj.dof), Qp, ydotbar, zeros(obj.dof,1), obj.residualLambda, obj.residualThreshold, obj.residualGain, satMinRemaining, satMaxRemaining, obj.satMin, obj.satMax, K);
+            [~, ydotbar] = iCAT_task( ...
+                eye(obj.dof), eye(obj.dof), Qp, ydotbar, zeros(obj.dof, 1), ...
+                obj.residualLambda, obj.residualThreshold, obj.residualGain, ...
+                satMinRemaining, satMaxRemaining, obj.satMin, obj.satMax, K);
 
             q_dot = ydotbar(1:obj.dofArm);
             v_nu = ydotbar(obj.dofArm+1:obj.dof);

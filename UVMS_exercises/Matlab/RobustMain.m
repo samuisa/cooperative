@@ -25,42 +25,35 @@ task_stop             = TaskVehicleStop();
 
 % Tasks and actions
 safe_navigation_tasks = {task_altitude_min, task_orientation, task_position};
-landing_tasks         = {task_alignment, task_altitude_control, task_position};
-grasping_tasks        = {task_stop, task_altitude_control, task_alignment, task_tool};
-unified_list          = {task_stop, task_altitude_min, task_alignment, task_orientation, task_altitude_control, task_position, task_tool};
+landing_tasks         = {task_alignment, task_altitude_control};
+grasping_tasks        = {task_stop, task_altitude_control, task_tool};
+all_tasks             = {task_stop, task_altitude_min, task_alignment, task_orientation, task_altitude_control, task_position, task_tool};
 
 actionManager = ActionManager(robotModel);
 actionManager.dt = dt;
 actionManager.addAction("safe_navigation", safe_navigation_tasks);
 actionManager.addAction("landing", landing_tasks);
 actionManager.addAction("grasping", grasping_tasks);
-actionManager.setUnifyingTaskList(unified_list);
 
 actionManager.setCurrentAction("safe_navigation");
 
-% w_arm_goal_position        = [12.2025, 37.3748, -39.8860]';
 w_arm_goal_position        = [12.2025, 37.3748, -39.8]';
 w_arm_goal_orientation     = [0, pi, pi/2];
-% w_vehicle_goal_position    = [10.5; 37.5; -38];
 w_vehicle_goal_position    = [11.0; 37.5; -38];
 w_vehicle_goal_orientation = [0, -0.06, 0.5];
-
-
 
 robotModel.setGoal(w_arm_goal_position, w_arm_goal_orientation, ...
                    w_vehicle_goal_position, w_vehicle_goal_orientation);
 
-% Passa unified_list al logger per registrare tutti i task
-logger = SimulationLogger(ceil(endTime/dt)+1, robotModel, unified_list);
+logger = SimulationLogger(ceil(endTime/dt)+1, robotModel, all_tasks);
 
 for step = 1:sim.maxSteps
     robotModel.altitude = unity.receiveAltitude(robotModel);
 
     xy_error = norm(robotModel.vehicleGoalPosition(1:2) - robotModel.eta(1:2));
     if xy_error < 0.05 && actionManager.currentActionName == "safe_navigation"
-        disp('--- Waypoint Reached: Start landing ---\r');
+        disp('--- Waypoint Reached: Start landing ---');
         actionManager.setCurrentAction("landing");
-        t_switch = sim.time;
     end
 
     [v_nu, q_dot] = actionManager.computeICAT(robotModel);
@@ -69,7 +62,7 @@ for step = 1:sim.maxSteps
     logger.update(sim.time, sim.loopCounter);
 
     if robotModel.altitude < 0.06 && norm(v_nu) < 1e-3 && actionManager.currentActionName == "landing"
-        disp('--- Waypoint Reached: Start grasping --- \n\r');
+        disp('--- Waypoint Reached: Start grasping ---');
         actionManager.setCurrentAction("grasping");
     end
 
@@ -77,7 +70,7 @@ for step = 1:sim.maxSteps
         [roll, pitch, yaw] = RotationMatrixToRPY(robotModel.wTv(1:3, 1:3));
         fprintf('t = %.2f s | Action: %s | alt = %.2f m\n', sim.time, actionManager.currentActionName, robotModel.altitude);
         fprintf('Position x = %.2f, y = %.2f, z = %.2f \n', robotModel.eta(1), robotModel.eta(2), robotModel.eta(3));
-        fprintf('Orientation roll %.2f, pitch %.2f, yaw %.2f \n\r', roll, pitch, yaw);
+        fprintf('Orientation roll %.2f, pitch %.2f, yaw %.2f \n\n', roll, pitch, yaw);
     end
 
     % SlowdownToRealtime(dt);
