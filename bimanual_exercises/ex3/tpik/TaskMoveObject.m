@@ -4,22 +4,22 @@ classdef TaskMoveObject < Task
     properties
         leftArm                  % Left PandaArm handle.
         rightArm                 % Right PandaArm handle.
-        armName                  % "left" or "right".
-        isReactive = true        % true: tracks wTog (TPIK1); false: tracks xdot_coop (TPIK2).
+        armID                    % "left" or "right".
+        isTPIK1 = true           % true: tracks wTog (TPIK1); false: tracks xdot_coop (TPIK2).
         xdot_coop = zeros(6, 1)  % Cooperative reference velocity set externally in TPIK2.
         tLo = eye(4)             % [4x4] constant object pose in the left tool frame.
         tRo = eye(4)             % [4x4] constant object pose in the right tool frame.
-        feedgain = 1.0           % Proportional gain for Cartesian velocity reference.
+        feedgain = 1.5           % Proportional gain for Cartesian velocity reference.
     end
 
     methods
-        function obj = TaskMoveObject(leftArm, rightArm, armName, taskName, isReactive, feedgain)
+        function obj = TaskMoveObject(leftArm, rightArm, armID, taskName, isTPIK1, feedgain)
             obj.leftArm = leftArm;
             obj.rightArm = rightArm;
-            obj.armName = string(armName);
+            obj.armID = string(armID);
             obj.taskName = string(taskName);
             if nargin >= 5
-                obj.isReactive = isReactive;
+                obj.isTPIK1 = isTPIK1;
             end
             if nargin >= 6
                 obj.feedgain = feedgain;
@@ -33,9 +33,9 @@ classdef TaskMoveObject < Task
         end
 
         function updateReference(obj)
-            if obj.isReactive
+            if obj.isTPIK1
                 % TPIK 1: autonomous tracking toward wTog
-                if obj.armName == "left"
+                if obj.armID == "left"
                     wTo = obj.leftArm.wTt * obj.tLo;
                     [angErr, linErr] = CartesianError(obj.leftArm.wTog, wTo);
                 else
@@ -50,7 +50,7 @@ classdef TaskMoveObject < Task
         end
 
         function updateJacobian(obj)
-            if obj.armName == "left"
+            if obj.armID == "left"
                 wRtL = obj.leftArm.wTt(1:3, 1:3);
                 tLpo = obj.tLo(1:3, 4);
                 StoL = [eye(3), zeros(3); -skew(wRtL * tLpo), eye(3)];

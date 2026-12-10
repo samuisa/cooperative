@@ -167,18 +167,20 @@ for step = 1:bimanualSystem.maxSteps
         end
 
     elseif phase == 2
-        % STEP 1: TPIK non cooperativo
+        % STEP 1: TPIK 1 non cooperativo
         q_dot_left  = actionManagerL_1.computeICAT();
         q_dot_right = actionManagerR_1.computeICAT();
 
         wJol = moveObjectTaskLeft_1.J();
         wJor = moveObjectTaskRight_1.J();
 
-        x_dot_bar      = moveObjectTaskLeft_1.xdotbar;
+        x_dot_bar      = moveObjectTaskLeft_1.xdotbar; 
+        % Both tasks are expressed in the common object frame and track the same object
+        % goal, so their desired object velocity x_dot_bar is identical.
         x_dot_left_nc  = wJol * q_dot_left;
         x_dot_right_nc = wJor * q_dot_right;
 
-        % STEP 2: Proiettori e media pesata
+        % STEP 2
         H_left  = wJol * pinv(wJol);
         H_right = wJor * pinv(wJor);
 
@@ -209,6 +211,7 @@ for step = 1:bimanualSystem.maxSteps
         if mod(step, round(1/dt)) == 0
             fprintf('object position: x %.2f, y %.2f, z %.2f\n', wTo_current(1, 4), wTo_current(2, 4), wTo_current(3, 4));
             fprintf('left tool position: x %.2f, y %.2f, z %.2f\n', leftArm.wTt(1, 4), leftArm.wTt(2, 4), leftArm.wTt(3, 4));
+            fprintf('right tool position: x %.2f, y %.2f, z %.2f\n', rightArm.wTt(1, 4), rightArm.wTt(2, 4), rightArm.wTt(3, 4));
         end
 
         if norm(objPosErr) < posTol && norm(objOriErr) < oriTol

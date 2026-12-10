@@ -1,7 +1,7 @@
 classdef TaskJointLimits < Task
     properties
         arm         % Riferimento al singolo PandaArm (leftArm o rightArm)
-        armID        % "left" o "right"
+        armID       % "left" o "right"
         q_min       % Limiti inferiori di giunto [rad] (7x1)
         q_max       % Limiti superiori di giunto [rad] (7x1)
         delta       % Ampiezza della zona cuscinetto [rad]
