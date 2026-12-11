@@ -1,11 +1,11 @@
 classdef Task < handle
-    %TASK Abstract interface for one objective in the bimanual iCAT hierarchy.
+    %TASK Abstract interface for one objective in a 7-DOF Panda iCAT hierarchy.
     %
-    % Every concrete task computes a reference rate xdotbar, a Jacobian J and an activation matrix A satisfying xdot = J*q_dot. For the bimanual system, q_dot is ordered as [left arm; right arm].
+    % Every concrete task computes a reference rate xdotbar, a Jacobian J and an activation matrix A satisfying xdot = J*q_dot. In Exercise 3, q_dot contains the seven joints of one Panda arm.
 
     properties
         xdotbar = []       % [m x 1] desired task-space rate.
-        J = []             % [m x 14] task Jacobian.
+        J = []             % [m x 7] task Jacobian.
         A = []             % [m x m] diagonal task activation matrix.
         taskName = ""      % Descriptive name used by the logger.
         lambda = 1e-4      % Maximum singular-value-oriented damping.

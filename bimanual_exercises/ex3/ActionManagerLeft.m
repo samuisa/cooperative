@@ -1,4 +1,4 @@
-classdef ActionManager < handle
+classdef ActionManagerLeft < handle
     %ACTIONMANAGER Store named actions and solve the active bimanual task hierarchy.
     %
     % An action is a cell array of Task objects ordered from highest to lowest priority. Actions are registered and selected by descriptive string names rather than numeric indices.
@@ -6,7 +6,7 @@ classdef ActionManager < handle
     properties (Access = private)
         actions                              % Dictionary: action name -> prioritized task stack.
         currentActionName (1,1) string = "" % Name of the active action.
-        dof                                  % Total number of controlled joints in both arms.
+        dof                                  % Number of controlled joints in the selected arm.
         satMin                               % [dof x 1] original lower joint-velocity limits.
         satMax                               % [dof x 1] original upper joint-velocity limits.
     end
@@ -18,8 +18,8 @@ classdef ActionManager < handle
     end
 
     methods
-        function obj = ActionManager(bimanualSystem)
-            %ACTIONMANAGER Construct an empty action library for a bimanual system.
+        function obj = ActionManagerLeft(bimanualSystem)
+            %ACTIONMANAGERLEFT Construct an empty action library for the left Panda arm.
             %
             % Input:
             %   bimanualSystem - BimanualSim whose two arm dimensions define the control-space size.
@@ -27,14 +27,14 @@ classdef ActionManager < handle
             % Output:
             %   obj - Initialized ActionManager with no active action.
             obj.actions = configureDictionary("string", "cell");
-            obj.dof = numel(bimanualSystem.leftArm.q) + numel(bimanualSystem.rightArm.q);
+            arm = bimanualSystem.leftArm;
 
-            leftMax = bimanualSystem.leftArm.q_dot_max(:);
-            rightMax = bimanualSystem.rightArm.q_dot_max(:);
-            if numel(leftMax) ~= numel(bimanualSystem.leftArm.q) || numel(rightMax) ~= numel(bimanualSystem.rightArm.q) || any(~isfinite([leftMax; rightMax])) || any([leftMax; rightMax] < 0)
-                error('ActionManager:InvalidVelocityLimits', 'Each PandaArm must provide one finite, non-negative q_dot_max value for every joint.');
+            obj.dof = numel(arm.q);
+            satMax = arm.q_dot_max(:);
+            if numel(satMax) ~= obj.dof || any(~isfinite(satMax)) || any(satMax < 0)
+                error('ActionManager:InvalidVelocityLimits', 'The selected PandaArm must provide one finite, non-negative q_dot_max value for every joint.');
             end
-            obj.satMax = [leftMax; rightMax];
+            obj.satMax = satMax;
             obj.satMin = -obj.satMax;
         end
 
@@ -62,7 +62,7 @@ classdef ActionManager < handle
             %COMPUTEICAT Compute the joint-velocity references for the active action.
             %
             % Output:
-            %   q_dot - [dof x 1] joint velocity ordered as [left arm; right arm] [rad/s].
+            %   q_dot - [7 x 1] joint velocity for the selected Panda arm [rad/s].
             if obj.currentActionName == ""
                 error('ActionManager:NoActiveAction', 'Select an action before calling computeICAT.');
             end

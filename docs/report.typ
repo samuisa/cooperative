@@ -203,6 +203,19 @@ Again, test it twice, once with the provided (reachable) goal, and then with a g
 
 == Report the two unified hierarchies of tasks used, for TPIK1 and TPIK2, and each action that was defined. Report clearly which action is used by TPIK1 and TPIK2 in the cooperative algorithm.
 
+```matlab
+% 2. Left Arm Action hierarchies
+% TPIK 1 actions (autonomous / non-cooperative)
+goToObjectTasksLeft     = {jointLimitsLeft, minAltLeft, leftManipulabilityTask, leftToolTask};
+moveObjectTasksLeft     = {jointLimitsLeft, minAltLeft, leftManipulabilityTask, moveObjectTaskLeft_1};
+stopTasksLeft           = {minAltLeft, stopTaskLeft};
+
+unified_task_list = {jointLimitsLeft, minAltLeft, leftManipulabilityTask, leftToolTask, moveObjectTaskLeft_1, stopTaskLeft};
+
+% TPIK 2 action (cooperative: constrained velocity at priority 1)
+coopMoveTasksLeft       = {moveObjectTaskLeft_2, jointLimitsLeft, minAltLeft, leftManipulabilityTask};
+```
+
 == Provide the following plots: The object velocity, the left manipulator non-cooperative tool velocity, the right manipulator non-cooperative tool velocity, the cooperative tool frame velocity; the actual left and right tool velocities. A plot of all activation functions differentiating clearly left and right manipulators. The plots should convey the idea that even if one of the two agents cannot track the desired object velocity while the other agent can, the other agent adapts to its velocity.
 
 == As a confirmation of the correctness of the approach, provide a plot of the distance and rotation vector between the two end-effectors. Clearly delineate the instant when the grasping starts. The plot should clearly demonstrate that the rigid grasp is satisfied.

@@ -1,7 +1,7 @@
 classdef TaskTool < Task
     %TASKTOOL Six-dimensional Cartesian pose task for one Panda tool.
     %
-    % The task is bound to one PandaArm when it is constructed. The arm identifier is retained only to embed the local [6x7] Jacobian in the correct half of the bimanual [6x14] Jacobian.
+    % The task is bound to one PandaArm and uses a local [6x7] Jacobian.
 
     properties
         robot                     % PandaArm whose tool pose and Jacobian define this task.
@@ -18,7 +18,7 @@ classdef TaskTool < Task
             %
             % Inputs:
             %   robot    - PandaArm controlled by this task.
-            %   armID    - String scalar equal to "left" or "right"; determines whether robot.wJt occupies columns 1:7 or 8:14 of obj.J.
+            %   armID    - String scalar equal to "left" or "right"; identifies the controlled arm.
             %   taskName - Descriptive string used in plots and diagnostics.
             if ~isa(robot, 'PandaArm')
                 error('TaskTool:InvalidRobot', 'robot must be a PandaArm handle.');
@@ -47,15 +47,8 @@ classdef TaskTool < Task
         end
 
         function updateJacobian(obj)
-            %UPDATEJACOBIAN Embed the selected arm Jacobian in the fourteen-dimensional control space.
-            %4
-            % Output:
-            %   None. Updates obj.J with columns ordered as [left arm; right arm].
-            if obj.armID == "left"
-                obj.J = [obj.robot.wJt zeros(6,7)];
-            else
-                obj.J = [zeros(6,7) obj.robot.wJt];
-            end
+            %UPDATEJACOBIAN Return the selected arm Jacobian in the seven-dimensional control space.
+            obj.J = obj.robot.wJt;
         end
 
         function updateActivation(obj)

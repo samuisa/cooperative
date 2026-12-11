@@ -26,7 +26,7 @@ classdef TaskJointLimits < Task
             obj.q_min = deg2rad([-166; -101; -166; -176; -166;  -1; -166]);
             obj.q_max = deg2rad([ 166;  101;  166;   -4;  166; 215;  166]);
 
-            obj.J       = zeros(7, 14);
+            obj.J       = eye(7);
             obj.xdotbar = zeros(7, 1);
             obj.A       = zeros(7, 7);
         end
@@ -47,14 +47,7 @@ classdef TaskJointLimits < Task
         end
 
         function updateJacobian(obj, ~)
-            switch obj.armID
-                case "left"
-                    obj.J = [eye(7), zeros(7, 7)];
-                case "right"
-                    obj.J = [zeros(7, 7), eye(7)];
-                otherwise
-                    error('Lato non valido: usare "left" o "right".');
-            end
+            obj.J = eye(7);
         end
 
         function updateActivation(obj, ~)

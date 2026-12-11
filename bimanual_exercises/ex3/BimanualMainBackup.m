@@ -65,7 +65,8 @@ rightManipulabilityTask     = TaskManipulability(rightArm, "right", "right manip
 leftToolTask                = TaskTool(leftArm, "left", "left tool");
 rightToolTask               = TaskTool(rightArm, "right", "right tool");
 
-goToObjectTasks             = {leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
+goToObjectTasksLeft         = {leftManipulabilityTask, leftToolTask};
+goToObjectTasksRight        = {rightManipulabilityTask, rightToolTask};
 
 % phase 2, move object after grasping
 minAltLeft                  = TaskMinAltitude(leftArm, "left");
@@ -79,23 +80,31 @@ jointLimitsLeft             = TaskJointLimits(leftArm, "left");
 jointLimitsRight            = TaskJointLimits(rightArm, "right");
 
 %moveObjectTasks            = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, objectTask};
-moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
+moveObjectTasksLeft         = {jointLimitsLeft, minAltLeft, leftToolTask};
+moveObjectTasksRight        = {jointLimitsRight, minAltRight, rightToolTask};
 
 % phase 3, stop
 stopTask                    = TaskStop("stop motion");
-stopTasks                   = {minAltLeft, minAltRight, stopTask};
+stopTasksLeft               = {minAltLeft, stopTask};
+stopTasksRight              = {minAltRight, stopTask};
 
 % register actions
-actionManager = ActionManager(bimanualSystem);
-actionManager.addAction("go to object", goToObjectTasks);
-actionManager.addAction("move object", moveObjectTasks);
-actionManager.addAction("stop", stopTasks);
-actionManager.setCurrentAction("go to object");
+actionManagerLeft = ActionManagerLeft(bimanualSystem);
+actionManagerLeft.addAction("go to object", goToObjectTasksLeft);
+actionManagerLeft.addAction("move object", moveObjectTasksLeft);
+actionManagerLeft.addAction("stop", stopTasksLeft);
+actionManagerLeft.setCurrentAction("go to object");
+
+actionManagerRight = ActionManagerRight(bimanualSystem);
+actionManagerRight.addAction("go to object", goToObjectTasksRight);
+actionManagerRight.addAction("move object", moveObjectTasksRight);
+actionManagerRight.addAction("stop", stopTasksRight);
+actionManagerRight.setCurrentAction("go to object");
 
 
 %% Initialize communication and logging
 robotUDP = UDPInterface(realRobot);
-logger = SimulationLogger(bimanualSystem, goToObjectTasks);
+logger = SimulationLogger(bimanualSystem, [goToObjectTasksLeft, goToObjectTasksRight]);
 
 %% Run the closed-loop kinematic simulation
 phase = 1; % 1: go to object, 2: move object, 3: stop
@@ -113,7 +122,9 @@ for step = 1:bimanualSystem.maxSteps
     end
 
     % Update the active tasks and solve their strict-priority hierarchy.
-    q_dot = actionManager.computeICAT();
+    q_dotLeft = actionManagerLeft.computeICAT();
+    q_dotRight = actionManagerRight.computeICAT();
+    q_dot = [q_dotLeft; q_dotRight];
 
     if phase == 1
         leftReached  = norm(leftArm.positionError)  < posTol && norm(leftArm.orientationError)  < oriTol;
@@ -135,7 +146,8 @@ for step = 1:bimanualSystem.maxSteps
             leftToolTask.positionOnly = true;
             rightToolTask.positionOnly = true;
 
-            actionManager.setCurrentAction("move object");
+            actionManagerLeft.setCurrentAction("move object");
+            actionManagerRight.setCurrentAction("move object");
             phase = 2;
             
         end
@@ -149,7 +161,8 @@ for step = 1:bimanualSystem.maxSteps
         end
 
         if norm(objPosErr) < posTol
-            actionManager.setCurrentAction("stop");
+            actionManagerLeft.setCurrentAction("stop");
+            actionManagerRight.setCurrentAction("stop");
             phase = 3;
         end
     end

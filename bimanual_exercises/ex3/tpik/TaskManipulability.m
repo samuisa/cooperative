@@ -22,7 +22,7 @@ classdef TaskManipulability < Task
             %
             % Inputs:
             %   robot                 - PandaArm controlled by this task.
-            %   armID                 - String scalar equal to "left" or "right"; determines whether the local gradient occupies columns 1:7 or 8:14 of obj.J.
+            %   armID                 - String scalar equal to "left" or "right"; identifies the controlled arm.
             %   taskName              - Descriptive string used in plots and diagnostics.
             %   minimumManipulability - Non-negative lower bound at which the task becomes fully active.
             %   activationThreshold   - Value above the lower bound at which the task becomes fully inactive.
@@ -60,15 +60,11 @@ classdef TaskManipulability < Task
         end
 
         function updateJacobian(obj)
-            %UPDATEJACOBIAN Embed the local manipulability gradient in the fourteen-dimensional control space.
+            %UPDATEJACOBIAN Return the local manipulability gradient in the seven-dimensional control space.
             %
             % Output:
-            %   None. Updates obj.J as a [1x14] row ordered as [left arm; right arm].
-            if obj.armID == "left"
-                obj.J = [obj.localManipulabilityJacobian zeros(1,7)];
-            else
-                obj.J = [zeros(1,7) obj.localManipulabilityJacobian];
-            end
+            %   None. Updates obj.J as a [1x7] row.
+            obj.J = obj.localManipulabilityJacobian;
         end
 
         function updateActivation(obj)

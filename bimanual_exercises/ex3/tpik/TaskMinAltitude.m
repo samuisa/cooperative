@@ -3,7 +3,7 @@ classdef TaskMinAltitude < Task
 
     properties
         robot                  % PandaArm whose tool altitude defines this task.
-        armID = ""             % "left" or "right"; selects the Jacobian columns in the 14-DOF vector.
+        armID = ""             % "left" or "right"; identifies the Panda arm.
         feedGain = 0.5         % Proportional gain [1/s].
         altMin = 0.15          % Minimum allowed altitude [m].
         altThreshold = 0.16    % Altitude below which smooth activation begins [m].
@@ -22,11 +22,7 @@ classdef TaskMinAltitude < Task
 
         function updateJacobian(obj)
             % Row 6 of wJt corresponds to linear z velocity in the world frame.
-            if obj.armID == "left"
-                obj.J = [obj.robot.wJt(6, :) zeros(1, 7)];
-            else
-                obj.J = [zeros(1, 7) obj.robot.wJt(6, :)];
-            end
+            obj.J = obj.robot.wJt(6, :);
         end
 
         function updateActivation(obj)

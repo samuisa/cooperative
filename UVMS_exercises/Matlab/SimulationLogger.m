@@ -11,6 +11,7 @@ classdef SimulationLogger < handle
         v_nu         % [6 x N] vehicle body-frame twists [vx vy vz p q r]'.
         a            % [M x N x T] diagonals of task activation matrices.
         xdotbar_task % [T x N] cell array of task reference-rate vectors.
+        action_names % [1 x N] active action name at each sample. % --- AGGIUNTO ---
         robot        % UvmsModel handle read during logging.
         task_set     % Cell array of Task handles, in priority order.
     end
@@ -18,14 +19,6 @@ classdef SimulationLogger < handle
     methods
         function obj = SimulationLogger(maxLoops, robotModel, task_set)
             %SIMULATIONLOGGER Allocate storage for a complete simulation.
-            %
-            % Inputs:
-            %   maxLoops  - Maximum number of samples to store.
-            %   robotModel - UvmsModel handle whose state will be logged.
-            %   task_set  - Cell array of Task objects to monitor.
-            %
-            % Output:
-            %   obj - Initialized SimulationLogger handle object.
             obj.robot = robotModel;
             obj.task_set = task_set;
 
@@ -34,6 +27,7 @@ classdef SimulationLogger < handle
             obj.q_dot = zeros(7, maxLoops);
             obj.eta = zeros(6, maxLoops);
             obj.v_nu = zeros(6, maxLoops);
+            obj.action_names = strings(1, maxLoops); % --- AGGIUNTO ---
 
             % Tasks may have different dimensions. Allocate the first axis to the largest task and leave unused entries equal to zero.
             maxDiagSize = max(cellfun(@(t) size(t.A,1), task_set));
@@ -43,22 +37,18 @@ classdef SimulationLogger < handle
             obj.xdotbar_task = cell(length(task_set), maxLoops);
         end
 
-        function update(obj, t, loop)
+        function update(obj, t, loop, actionName)
             %UPDATE Store one sample of robot and task data.
-            %
-            % Inputs:
-            %   t    - Current simulation time [s].
-            %   loop - One-based destination column in the preallocated arrays.
-            %
-            % Output:
-            %   None. Writes into the logger arrays in place.
-
-            % Copy the current state from the shared UvmsModel handle.
             obj.t(loop) = t;
             obj.q(:, loop) = obj.robot.q;
             obj.q_dot(:, loop) = obj.robot.q_dot;
             obj.eta(:, loop) = obj.robot.eta;
             obj.v_nu(:, loop) = obj.robot.v_nu;
+
+            % --- AGGIUNTO: salva il nome dell'azione corrente ---
+            if nargin >= 4
+                obj.action_names(loop) = string(actionName);
+            end
 
             % Only the activation diagonal is required because task activation matrices are diagonal by construction in the iCAT formulation.
             for i = 1:length(obj.task_set)
@@ -70,9 +60,6 @@ classdef SimulationLogger < handle
 
         function plotAll(obj)
             %PLOTALL Plot the principal state and task-activation histories.
-            %
-            % Input/output:
-            %   None. Creates MATLAB figures from the stored arrays.
 
             % Figure 1: manipulator generalized coordinates and velocities.
             figure(1);
@@ -92,11 +79,37 @@ classdef SimulationLogger < handle
             plot(obj.t, obj.v_nu, 'LineWidth', 1);
             legend('xdot','ydot','zdot','omega_x','omega_y','omega_z');
 
+            % --- AGGIUNTO: trova gli istanti in cui cambia azione ---
+            valid = obj.action_names ~= "";
+            validIdx = find(valid);
+            switchIdx = [];
+            if numel(validIdx) > 1
+                acts = obj.action_names(validIdx);
+                changes = find(acts(2:end) ~= acts(1:end-1)) + 1;
+                switchIdx = validIdx(changes);
+            end
+
             % Figure 3: one subplot per task. Each curve is one diagonal activation component and therefore remains between zero and one.
             figure(3);
             for i = 1:size(obj.a,3)
                 subplot(size(obj.a,3),1,i);
                 plot(obj.t, squeeze(obj.a(:, :, i))', 'LineWidth', 1);
+                hold on; grid on;
+                ylim([-0.05, 1.1]);
+
+                % Disegna le linee verticali di cambio azione su ogni task
+                for k = 1:length(switchIdx)
+                    idx = switchIdx(k);
+                    if i == 1
+                        xline(obj.t(idx), '--y', obj.action_names(idx), ...
+                              'Interpreter', 'none', 'LineWidth', 1.3, ...
+                              'LabelVerticalAlignment', 'bottom');
+                    else
+                        xline(obj.t(idx), '--y', 'LineWidth', 1.3);
+                    end
+                end
+                hold off;
+
                 title(['Task ', num2str(i), ' Activations (diagonal)']);
             end
         end

@@ -1,4 +1,3 @@
-
 function BimanualMain()
 %BIMANUALMAIN Assemble and run the two-Panda task-priority simulation.
 %
@@ -50,7 +49,7 @@ leftArm.setGoal(objectPosition, objectOrientation, toolGoalPositionLeftArm, tool
 rightArm.setGoal(objectPosition, objectOrientation, toolGoalPositionRightArm, toolGoalOrientationRightArm);
 
 % The cooperative-motion object goal is stored now for tasks introduced in the following exercise phases.
-wTog = [RPYToRotationMatrix(0, 0, 0) [0.65; -0.35; 0.15]; 0 0 0 1];
+wTog = [RPYToRotationMatrix(0, 0, 0) [0.65; -0.35; 0.28]; 0 0 0 1];
 leftArm.setObjectGoal(wTog);
 rightArm.setObjectGoal(wTog);
 
@@ -72,17 +71,16 @@ minAltLeft                  = TaskMinAltitude(leftArm, "left");
 minAltRight                 = TaskMinAltitude(rightArm, "right");
 
 rigidConstraintTask         = TaskRigidConstraint(leftArm, rightArm, "rigid constraint");
-% leftObjectTask                  = TaskObject(leftArm, "move object");
-% rightObjectTask                  = TaskObject(rightArm, "move object");
 
 jointLimitsLeft             = TaskJointLimits(leftArm, "left");
 jointLimitsRight            = TaskJointLimits(rightArm, "right");
+moveObjectTask              = TaskMoveObject(leftArm, rightArm, "move object");
 
-%moveObjectTasks            = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, objectTask};
-moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
+% moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
+moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, moveObjectTask};
 
 % phase 3, stop
-stopTask                    = TaskStop("stop motion");
+stopTask = TaskStop("stop");
 stopTasks                   = {minAltLeft, minAltRight, stopTask};
 
 % register actions
@@ -121,34 +119,22 @@ for step = 1:bimanualSystem.maxSteps
 
         if leftReached && rightReached
             rigidConstraintTask.computeGraspTransforms();
-
-            tTo_left  = leftArm.wTt \ leftArm.wTo;
-            tTo_right = rightArm.wTt \ rightArm.wTo;
-
-            wTg_left_move  = wTog / tTo_left;
-            wTg_right_move = wTog / tTo_right;
-
-            leftArm.setGoal(wTog(1:3, 4), wTog(1:3, 1:3), wTg_left_move(1:3, 4), wTg_left_move(1:3, 1:3));
-            rightArm.setGoal(wTog(1:3, 4), wTog(1:3, 1:3), wTg_right_move(1:3, 4), wTg_right_move(1:3, 1:3));
-
-            % Libera l'orientamento durante il trasporto
-            leftToolTask.positionOnly = true;
-            rightToolTask.positionOnly = true;
-
+            moveObjectTask.computeGraspTransforms();    
+                        
             actionManager.setCurrentAction("move object");
             phase = 2;
-            
         end
 
     elseif phase == 2
-        wTo_current = leftArm.wTt * tTo_left;
+        wTo_current = leftArm.wTt * moveObjectTask.tLo;
         [objOriErr, objPosErr] = CartesianError(leftArm.wTog, wTo_current);
 
         if mod(step, round(1/dt)) == 0
             fprintf('object position: x %.2f, y %.2f, z %.2f\n', wTo_current(1, 4), wTo_current(2, 4), wTo_current(3, 4));
+            fprintf('object position: x %.2f, y %.2f, z %.2f\n', leftArm.wTt(1, 4), leftArm.wTt(2, 4), leftArm.wTt(3, 4));
         end
 
-        if norm(objPosErr) < posTol
+        if norm(objPosErr) < posTol && norm(objOriErr) < oriTol
             actionManager.setCurrentAction("stop");
             phase = 3;
         end
@@ -170,12 +156,9 @@ for step = 1:bimanualSystem.maxSteps
     SlowdownToRealtime(dt);
 end
 
-disp([minAltLeft.A, minAltRight.A]);                 % sarà [0, 0]
-disp(find(diag(jointLimitsLeft.A) > 0)');            % giunti sinistri nel buffer 0.05 rad
-disp(find(diag(jointLimitsRight.A) > 0)');           % giunti destri nel buffer 0.05 rad
-disp([leftArm.computeManipulability(1e-6,1e-4,1e-4), rightArm.computeManipulability(1e-6,1e-4,1e-4)]);
-
 %% Review results and release communication resources
 logger.plotAll();
 delete(robotUDP);
 end
+
+

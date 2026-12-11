@@ -1,7 +1,7 @@
 function BimanualMain()
 %BIMANUALMAIN Assemble and run the two-Panda task-priority simulation.
 %
-% The control vector is q_dot = [q_dot_left; q_dot_right]. At every sample the active task hierarchy computes this fourteen-dimensional reference, BimanualSim integrates it, UDPInterface sends the resulting state or command, and SimulationLogger stores the signals required for analysis.
+% Each TPIK controls seven joints of one Panda arm. The two 7-element results are concatenated as q_dot = [q_dot_left; q_dot_right] only for BimanualSim integration and UDP commands.
 %% Make exercise dependencies visible to MATLAB
 % if you have issues, clear the paths from Home -> Set Path to avoid
 % ambiguities with other scripts
@@ -66,8 +66,8 @@ jointLimitsLeft         = TaskJointLimits(leftArm, "left");
 minAltLeft              = TaskMinAltitude(leftArm, "left");
 leftManipulabilityTask  = TaskManipulability(leftArm, "left", "left manipulability", minimumManipulability, manipulabilityActivationThreshold);
 leftToolTask            = TaskTool(leftArm, "left", "left tool");
-moveObjectTaskLeft_1    = TaskMoveObject(leftArm, rightArm, "left", "move object left", true);
-moveObjectTaskLeft_2    = TaskMoveObject(leftArm, rightArm, "left", "coop move object left", false);
+moveObjectTaskLeft_1    = TaskMoveObject(leftArm, "move object left", true);
+moveObjectTaskLeft_2    = TaskMoveObject(leftArm, "coop move object left", false);
 stopTaskLeft            = TaskStop("stop");
 
 % 2. Action hierarchies
@@ -80,13 +80,13 @@ stopTasksLeft           = {minAltLeft, stopTaskLeft};
 coopMoveTasksLeft       = {moveObjectTaskLeft_2, jointLimitsLeft, minAltLeft, leftManipulabilityTask};
 
 % 3. Register actions (TPIK 1 & TPIK 2 - Left)
-actionManagerL_1 = ActionManager(bimanualSystem);
+actionManagerL_1 = ActionManagerLeft(bimanualSystem);
 actionManagerL_1.addAction("go to object", goToObjectTasksLeft);
 actionManagerL_1.addAction("move object",  moveObjectTasksLeft);
 actionManagerL_1.addAction("stop",         stopTasksLeft);
 actionManagerL_1.setCurrentAction("go to object");
 
-actionManagerL_2 = ActionManager(bimanualSystem);
+actionManagerL_2 = ActionManagerLeft(bimanualSystem);
 actionManagerL_2.addAction("coop move", coopMoveTasksLeft);
 actionManagerL_2.setCurrentAction("coop move");
 
@@ -99,8 +99,8 @@ jointLimitsRight        = TaskJointLimits(rightArm, "right");
 minAltRight             = TaskMinAltitude(rightArm, "right");
 rightManipulabilityTask = TaskManipulability(rightArm, "right", "right manipulability", minimumManipulability, manipulabilityActivationThreshold);
 rightToolTask           = TaskTool(rightArm, "right", "right tool");
-moveObjectTaskRight_1   = TaskMoveObject(leftArm, rightArm, "right", "move object right", true);
-moveObjectTaskRight_2   = TaskMoveObject(leftArm, rightArm, "right", "coop move object right", false);
+moveObjectTaskRight_1   = TaskMoveObject(rightArm, "move object right", true);
+moveObjectTaskRight_2   = TaskMoveObject(rightArm, "coop move object right", false);
 stopTaskRight           = TaskStop("stop");
 
 % 2. Action hierarchies
@@ -113,13 +113,13 @@ stopTasksRight          = {minAltRight, stopTaskRight};
 coopMoveTasksRight      = {moveObjectTaskRight_2, jointLimitsRight, minAltRight, rightManipulabilityTask};
 
 % 3. Register actions (TPIK 1 & TPIK 2 - Right)
-actionManagerR_1 = ActionManager(bimanualSystem);
+actionManagerR_1 = ActionManagerRight(bimanualSystem);
 actionManagerR_1.addAction("go to object", goToObjectTasksRight);
 actionManagerR_1.addAction("move object",  moveObjectTasksRight);
 actionManagerR_1.addAction("stop",         stopTasksRight);
 actionManagerR_1.setCurrentAction("go to object");
 
-actionManagerR_2 = ActionManager(bimanualSystem);
+actionManagerR_2 = ActionManagerRight(bimanualSystem);
 actionManagerR_2.addAction("coop move", coopMoveTasksRight);
 actionManagerR_2.setCurrentAction("coop move");
 
@@ -130,6 +130,26 @@ allLoggedTasks = [goToObjectTasksLeft, goToObjectTasksRight, ...
                   {moveObjectTaskLeft_1, moveObjectTaskLeft_2, ...
                    moveObjectTaskRight_1, moveObjectTaskRight_2}];
 logger = SimulationLogger(bimanualSystem, allLoggedTasks);
+
+N = bimanualSystem.maxSteps;
+simLog.time             = zeros(1, N);
+simLog.phase            = zeros(1, N);
+simLog.xdot_obj_des     = nan(6, N);
+simLog.xdot_left_nc     = nan(6, N);
+simLog.xdot_right_nc    = nan(6, N);
+simLog.xdot_coop        = nan(6, N);
+simLog.xdot_tool_L_act  = nan(6, N);
+simLog.xdot_tool_R_act  = nan(6, N);
+simLog.act_L_jl         = zeros(7, N);
+simLog.act_L_alt        = zeros(1, N);
+simLog.act_L_manip      = zeros(1, N);
+simLog.act_L_task       = zeros(1, N);
+simLog.act_R_jl         = zeros(7, N);
+simLog.act_R_alt        = zeros(1, N);
+simLog.act_R_manip      = zeros(1, N);
+simLog.act_R_task       = zeros(1, N);
+simLog.wTt_L            = zeros(4, 4, N);
+simLog.wTt_R            = zeros(4, 4, N);
 %% Run the closed-loop kinematic simulation
 phase = 1; % 1: go to object, 2: move object, 3: stop
 posTol = 1e-3; % 1 mm
@@ -150,7 +170,7 @@ for step = 1:bimanualSystem.maxSteps
     if phase == 1
         q_dot_left  = actionManagerL_1.computeICAT();
         q_dot_right = actionManagerR_1.computeICAT();
-        q_dot       = [q_dot_left(1:7); q_dot_right(8:14)];
+        q_dot       = [q_dot_left; q_dot_right];
 
         leftReached  = norm(leftArm.positionError)  < posTol && norm(leftArm.orientationError)  < oriTol;
         rightReached = norm(rightArm.positionError) < posTol && norm(rightArm.orientationError) < oriTol;
@@ -171,8 +191,8 @@ for step = 1:bimanualSystem.maxSteps
         q_dot_left  = actionManagerL_1.computeICAT();
         q_dot_right = actionManagerR_1.computeICAT();
 
-        wJol = moveObjectTaskLeft_1.J();
-        wJor = moveObjectTaskRight_1.J();
+        wJol = moveObjectTaskLeft_1.J;
+        wJor = moveObjectTaskRight_1.J;
 
         x_dot_bar      = moveObjectTaskLeft_1.xdotbar; 
         % Both tasks are expressed in the common object frame and track the same object
@@ -197,15 +217,20 @@ for step = 1:bimanualSystem.maxSteps
         x_dot_tilde_lr = H_ab * (eye(12) - pinv(C) * C) * [x_hat; x_hat];
         x_dot_tilde    = x_dot_tilde_lr(1:6);
 
+        simLog.xdot_obj_des(:, step)  = x_dot_bar;
+        simLog.xdot_left_nc(:, step)  = x_dot_left_nc;
+        simLog.xdot_right_nc(:, step) = x_dot_right_nc;
+        simLog.xdot_coop(:, step)     = x_dot_tilde;
+
         % STEP 4: TPIK 2 cooperativo
         moveObjectTaskLeft_2.xdot_coop  = x_dot_tilde;
         moveObjectTaskRight_2.xdot_coop = x_dot_tilde;
 
         q_dot_L = actionManagerL_2.computeICAT();
         q_dot_R = actionManagerR_2.computeICAT();
-        q_dot   = [q_dot_L(1:7); q_dot_R(8:14)];
+        q_dot   = [q_dot_L; q_dot_R];
 
-        wTo_current = leftArm.wTt * moveObjectTaskLeft_1.tLo;
+        wTo_current = leftArm.wTt * moveObjectTaskLeft_1.tTo;
         [objOriErr, objPosErr] = CartesianError(leftArm.wTog, wTo_current);
 
         if mod(step, round(1/dt)) == 0
@@ -223,7 +248,45 @@ for step = 1:bimanualSystem.maxSteps
     elseif phase == 3
         q_dot_L = actionManagerL_1.computeICAT();
         q_dot_R = actionManagerR_1.computeICAT();
-        q_dot   = [q_dot_L(1:7); q_dot_R(8:14)];
+        q_dot   = [q_dot_L; q_dot_R];
+    end
+
+    simLog.time(step)         = bimanualSystem.time;
+    simLog.phase(step)        = phase;
+    simLog.wTt_L(:, :, step)  = leftArm.wTt;
+    simLog.wTt_R(:, :, step)  = rightArm.wTt;
+
+    if isprop(leftArm, 'wJt')
+        simLog.xdot_tool_L_act(:, step) = leftArm.wJt  * q_dot(1:7);
+        simLog.xdot_tool_R_act(:, step) = rightArm.wJt * q_dot(8:14);
+    else
+        leftToolTask.update();
+        rightToolTask.update();
+        simLog.xdot_tool_L_act(:, step) = leftToolTask.J * q_dot(1:7);
+        simLog.xdot_tool_R_act(:, step) = rightToolTask.J * q_dot(8:14);
+    end
+
+    if phase == 1 || phase == 2
+        simLog.act_L_jl(:, step)    = diag(jointLimitsLeft.A);
+        simLog.act_L_alt(step)      = diag(minAltLeft.A);
+        simLog.act_L_manip(step)    = diag(leftManipulabilityTask.A);
+        simLog.act_R_jl(:, step)    = diag(jointLimitsRight.A);
+        simLog.act_R_alt(step)      = diag(minAltRight.A);
+        simLog.act_R_manip(step)    = diag(rightManipulabilityTask.A);
+    elseif phase == 3
+        simLog.act_L_alt(step)      = diag(minAltLeft.A);
+        simLog.act_R_alt(step)      = diag(minAltRight.A);
+    end
+
+    if phase == 1
+        simLog.act_L_task(step) = mean(diag(leftToolTask.A));
+        simLog.act_R_task(step) = mean(diag(rightToolTask.A));
+    elseif phase == 2
+        simLog.act_L_task(step) = mean(diag(moveObjectTaskLeft_2.A));
+        simLog.act_R_task(step) = mean(diag(moveObjectTaskRight_2.A));
+    elseif phase == 3
+        simLog.act_L_task(step) = mean(diag(stopTaskLeft.A));
+        simLog.act_R_task(step) = mean(diag(stopTaskRight.A));
     end
 
     % Integrate both arms and refresh their transforms and Jacobians.
@@ -242,7 +305,11 @@ for step = 1:bimanualSystem.maxSteps
     SlowdownToRealtime(dt);
 end
 
+
 %% Review results and release communication resources
-logger.plotAll();
+
+save('simLog.mat', 'simLog');
+plotBimanualResults(simLog);
+% logger.plotAll();
 delete(robotUDP);
 end

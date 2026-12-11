@@ -2,46 +2,38 @@ classdef TaskMoveObject < Task
     %TASKMOVEOBJECT Six-dimensional single-agent object-frame control task (Ex. 3).
 
     properties
-        leftArm                  % Left PandaArm handle.
-        rightArm                 % Right PandaArm handle.
-        armID                    % "left" or "right".
+        robot                    % PandaArm controlled by this task.
         isTPIK1 = true           % true: tracks wTog (TPIK1); false: tracks xdot_coop (TPIK2).
         xdot_coop = zeros(6, 1)  % Cooperative reference velocity set externally in TPIK2.
-        tLo = eye(4)             % [4x4] constant object pose in the left tool frame.
-        tRo = eye(4)             % [4x4] constant object pose in the right tool frame.
+        tTo = eye(4)             % [4x4] constant object pose in the controlled tool frame.
         feedgain = 1.5           % Proportional gain for Cartesian velocity reference.
     end
 
     methods
-        function obj = TaskMoveObject(leftArm, rightArm, armID, taskName, isTPIK1, feedgain)
-            obj.leftArm = leftArm;
-            obj.rightArm = rightArm;
-            obj.armID = string(armID);
+        function obj = TaskMoveObject(robot, taskName, isTPIK1, feedgain)
+            if ~isa(robot, 'PandaArm')
+                error('TaskMoveObject:InvalidRobot', 'robot must be a PandaArm handle.');
+            end
+            obj.robot = robot;
             obj.taskName = string(taskName);
-            if nargin >= 5
+            if nargin >= 3
                 obj.isTPIK1 = isTPIK1;
             end
-            if nargin >= 6
+            if nargin >= 4
                 obj.feedgain = feedgain;
             end
         end
 
         function computeGraspTransforms(obj)
             %COMPUTEGRASPTRANSFORMS Store constant tool-to-object transforms at grasp time.
-            obj.tLo = obj.leftArm.wTt \ obj.leftArm.wTo;
-            obj.tRo = obj.rightArm.wTt \ obj.rightArm.wTo;
+            obj.tTo = obj.robot.wTt \ obj.robot.wTo;
         end
 
         function updateReference(obj)
             if obj.isTPIK1
                 % TPIK 1: autonomous tracking toward wTog
-                if obj.armID == "left"
-                    wTo = obj.leftArm.wTt * obj.tLo;
-                    [angErr, linErr] = CartesianError(obj.leftArm.wTog, wTo);
-                else
-                    wTo = obj.rightArm.wTt * obj.tRo;
-                    [angErr, linErr] = CartesianError(obj.rightArm.wTog, wTo);
-                end
+                wTo = obj.robot.wTt * obj.tTo;
+                [angErr, linErr] = CartesianError(obj.robot.wTog, wTo);
                 obj.xdotbar = obj.feedgain * [angErr; linErr];
             else
                 % TPIK 2: non-reactive tracking of the feasible cooperative velocity
@@ -50,19 +42,10 @@ classdef TaskMoveObject < Task
         end
 
         function updateJacobian(obj)
-            if obj.armID == "left"
-                wRtL = obj.leftArm.wTt(1:3, 1:3);
-                tLpo = obj.tLo(1:3, 4);
-                StoL = [eye(3), zeros(3); -skew(wRtL * tLpo), eye(3)];
-                wJoL = StoL * obj.leftArm.wJt;
-                obj.J = [wJoL, zeros(6, 7)];
-            else
-                wRtR = obj.rightArm.wTt(1:3, 1:3);
-                tRpo = obj.tRo(1:3, 4);
-                StoR = [eye(3), zeros(3); -skew(wRtR * tRpo), eye(3)];
-                wJoR = StoR * obj.rightArm.wJt;
-                obj.J = [zeros(6, 7), wJoR];
-            end
+            wRt = obj.robot.wTt(1:3, 1:3);
+            tpo = obj.tTo(1:3, 4);
+            Sto = [eye(3), zeros(3); -skew(wRt * tpo), eye(3)];
+            obj.J = Sto * obj.robot.wJt;
         end
 
         function updateActivation(obj)

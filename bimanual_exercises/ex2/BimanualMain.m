@@ -49,7 +49,7 @@ leftArm.setGoal(objectPosition, objectOrientation, toolGoalPositionLeftArm, tool
 rightArm.setGoal(objectPosition, objectOrientation, toolGoalPositionRightArm, toolGoalOrientationRightArm);
 
 % The cooperative-motion object goal is stored now for tasks introduced in the following exercise phases.
-wTog = [RPYToRotationMatrix(0, 0, 0) [0.65; -0.35; 0.28]; 0 0 0 1];
+wTog = [RPYToRotationMatrix(0, 0, 0) [0.65; -0.35; 0.15]; 0 0 0 1];
 leftArm.setObjectGoal(wTog);
 rightArm.setObjectGoal(wTog);
 
@@ -74,13 +74,11 @@ rigidConstraintTask         = TaskRigidConstraint(leftArm, rightArm, "rigid cons
 
 jointLimitsLeft             = TaskJointLimits(leftArm, "left");
 jointLimitsRight            = TaskJointLimits(rightArm, "right");
-moveObjectTask              = TaskMoveObject(leftArm, rightArm, "move object");
 
-% moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
-moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, moveObjectTask};
+moveObjectTasks             = {jointLimitsLeft, jointLimitsRight, minAltLeft, minAltRight, rigidConstraintTask, leftToolTask, rightToolTask};
 
 % phase 3, stop
-stopTask = TaskStop("stop");
+stopTask                    = TaskStop("stop motion");
 stopTasks                   = {minAltLeft, minAltRight, stopTask};
 
 % register actions
@@ -119,22 +117,30 @@ for step = 1:bimanualSystem.maxSteps
 
         if leftReached && rightReached
             rigidConstraintTask.computeGraspTransforms();
-            moveObjectTask.computeGraspTransforms();    
-                        
+
+            tTo_left  = leftArm.wTt \ leftArm.wTo;
+            tTo_right = rightArm.wTt \ rightArm.wTo;
+
+            wTg_left_move  = wTog / tTo_left;
+            wTg_right_move = wTog / tTo_right;
+
+            leftArm.setGoal(wTog(1:3, 4), wTog(1:3, 1:3), wTg_left_move(1:3, 4), wTg_left_move(1:3, 1:3));
+            rightArm.setGoal(wTog(1:3, 4), wTog(1:3, 1:3), wTg_right_move(1:3, 4), wTg_right_move(1:3, 1:3));
+
             actionManager.setCurrentAction("move object");
             phase = 2;
+            
         end
 
     elseif phase == 2
-        wTo_current = leftArm.wTt * moveObjectTask.tLo;
+        wTo_current = leftArm.wTt * tTo_left;
         [objOriErr, objPosErr] = CartesianError(leftArm.wTog, wTo_current);
 
         if mod(step, round(1/dt)) == 0
             fprintf('object position: x %.2f, y %.2f, z %.2f\n', wTo_current(1, 4), wTo_current(2, 4), wTo_current(3, 4));
-            fprintf('object position: x %.2f, y %.2f, z %.2f\n', leftArm.wTt(1, 4), leftArm.wTt(2, 4), leftArm.wTt(3, 4));
         end
 
-        if norm(objPosErr) < posTol && norm(objOriErr) < oriTol
+        if norm(objPosErr) < posTol
             actionManager.setCurrentAction("stop");
             phase = 3;
         end
@@ -155,6 +161,11 @@ for step = 1:bimanualSystem.maxSteps
     end
     SlowdownToRealtime(dt);
 end
+
+disp([minAltLeft.A, minAltRight.A]);                 % sarà [0, 0]
+disp(find(diag(jointLimitsLeft.A) > 0)');            % giunti sinistri nel buffer 0.05 rad
+disp(find(diag(jointLimitsRight.A) > 0)');           % giunti destri nel buffer 0.05 rad
+disp([leftArm.computeManipulability(1e-6,1e-4,1e-4), rightArm.computeManipulability(1e-6,1e-4,1e-4)]);
 
 %% Review results and release communication resources
 logger.plotAll();
