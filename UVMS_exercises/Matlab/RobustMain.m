@@ -5,10 +5,10 @@ addpath('./tpik');
 clc; clear; close all;
 
 dt       = 0.005;
-endTime  = 65;
+endTime  = 80;
 
 robotModel = UvmsModel();
-robotModel.eta = [25.5; 11.5; -20; deg2rad(0); deg2rad(0); deg2rad(0)];
+robotModel.eta = [10.5; -10.5; -25.511; deg2rad(0); deg2rad(0); deg2rad(0)];
 robotModel.updateTransformations();
 
 sim = UvmsSim(dt, robotModel, endTime);
@@ -25,9 +25,9 @@ task_stop             = TaskVehicleStop();
 
 % Tasks and actions
 safe_navigation_tasks = {task_altitude_min, task_orientation, task_position};
-landing_tasks         = {task_alignment, task_altitude_control};
+landing_tasks         = {task_altitude_control, task_alignment};
 grasping_tasks        = {task_stop, task_altitude_control, task_tool};
-all_tasks             = {task_stop, task_altitude_min, task_alignment, task_orientation, task_altitude_control, task_position, task_tool};
+unified_list          = {task_stop, task_altitude_min, task_alignment, task_orientation, task_altitude_control, task_position, task_tool};
 
 actionManager = ActionManager(robotModel);
 actionManager.dt = dt;
@@ -45,7 +45,7 @@ w_vehicle_goal_orientation = [0, -0.06, 0.5];
 robotModel.setGoal(w_arm_goal_position, w_arm_goal_orientation, ...
                    w_vehicle_goal_position, w_vehicle_goal_orientation);
 
-logger = SimulationLogger(ceil(endTime/dt)+1, robotModel, all_tasks);
+logger = SimulationLogger(ceil(endTime/dt)+1, robotModel, unified_list);
 
 N = sim.maxSteps;
 simLog.time             = zeros(1, N);

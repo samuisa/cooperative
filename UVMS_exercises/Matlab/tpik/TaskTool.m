@@ -49,7 +49,6 @@ classdef TaskTool < Task
 
             % Concatenate according to ydot = [q_dot; v_nu].
             obj.J = [Jt_a Jt_v];
-            % obj.J = [Jt_a zeros(6,6)];
         end
 
         function updateActivation(obj, robot)

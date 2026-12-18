@@ -1,7 +1,7 @@
 classdef TaskVehicleAltitudeControl < Task
     properties
         feedGain = 0.8;
-        targetAltitude = 0.05; % Altezza del frame {v} quando la base tocca il fondale
+        targetAltitude = 0.05;
     end
     
     methods

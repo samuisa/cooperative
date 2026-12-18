@@ -91,26 +91,29 @@ If needed, you can change also the vehicle's goal position if you need to stress
 #v(1cm)
 
 ```matlab
-
-safe_navigation_tasks = {task_altitude_min, task_misalignment, task_position, task_orientation};
-landing_tasks         = {task_altitude_control, task_misalignment, task_position};
-
-unified_list          = {task_altitude_min, task_altitude_control, task_misalignment, task_position, task_orientation};
-
-actionManager = ActionManager(robotModel);
-actionManager.addAction("safe_navigation", safe_navigation_tasks);
-actionManager.addAction("landing", landing_tasks);
-actionManager.setUnifyingTaskList(unified_list);
-
-actionManager.setCurrentAction("safe_navigation");
-task_set = safe_navigation_tasks;
+safe_navigation_tasks = {task_altitude_min, task_orientation, task_position};
+landing_tasks         = {task_alignment, task_altitude_control};
+grasping_tasks        = {task_stop, task_altitude_control, task_tool};
+unified_list          = {task_stop, task_altitude_min, task_alignment, task_orientation, task_altitude_control, task_position, task_tool};
 ```
-
+#v(1cm)
 == Provide a plot of all activation functions. Clearly separate the change of action with vertical lines
+
+#v(1cm)
+
+#image("images/UVMS/activation_functions.png", height: 40%)
 
 == Provide a plot of the altitude, including the boundaries of the activation functions. The plot should clearly show that the altitude stays within bounds. Provide a separate plot with the depth and desired depth. The combination of plots should show that the robot deviates from the desired depth to accomplish the altitude task.
 
+#v(1cm)
+
+#image("images/UVMS/altitude_depth.png")
+
 == Provide a plot that shows the alignment to the target. Show that the vehicle completes the alignment before landing on the seafloor and not vice-versa.
+
+#v(1cm)
+
+#image("images/UVMS/altitude_alignment.png")
 
 == Provide the calculation for the Jacobian relationship for the Alignment to Target control task.
 

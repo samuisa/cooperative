@@ -5,143 +5,114 @@ function plotRobustResults(simLog)
 
     t = simLog.time;
 
-    % Istanti di cambio azione
-    idx_landing  = find(simLog.action == "landing",  1, 'first');
-    idx_grasping = find(simLog.action == "grasping", 1, 'first');
+    % Soglie altitudine minima
+    h_min   = 1.0; % altitudine minima di sicurezza [m]
+    h_upper = 1.5; % inizio attivazione smooth [m]
 
-    t_landing  = NaN; if ~isempty(idx_landing),  t_landing  = t(idx_landing);  end
-    t_grasping = NaN; if ~isempty(idx_grasping), t_grasping = t(idx_grasping); end
-
-    % =====================================================================
-    % 1. TUTTE LE FUNZIONI DI ATTIVAZIONE + LINEE VERTICALI CAMBIO AZIONE
-    % =====================================================================
-    figure('Name', '1 - Task Activation Functions', 'Color', 'w', 'Position', [80, 80, 1200, 620]);
-
-    ax = subplot(2, 1, 1); hold on; grid on;
-    plot(t, simLog.act_alt_min,     'r-',  'LineWidth', 1.8, 'DisplayName', 'Altitude Min (Safe Nav)');
-    plot(t, simLog.act_orientation, 'b-',  'LineWidth', 1.6, 'DisplayName', 'Vehicle Orientation (Safe Nav)');
-    plot(t, simLog.act_position,    'g-',  'LineWidth', 1.6, 'DisplayName', 'Vehicle Position (Safe Nav)');
-    addActionMarkers(t_landing, t_grasping, true);
-    ylim([-0.08, 1.15]);
-    ylabel('Activation [0, 1]', 'FontWeight', 'bold');
-    title('All Task Activation Functions — Safe Navigation Tasks');
-    styleLegend(legend('Location', 'northoutside', 'Orientation', 'horizontal', 'FontSize', 8.5));
-    styleAxes(ax);
-
-    ax = subplot(2, 1, 2); hold on; grid on;
-    plot(t, simLog.act_alignment, 'm-',  'LineWidth', 1.8, 'DisplayName', 'Alignment to Target (Landing)');
-    plot(t, simLog.act_alt_ctrl,  'c-',  'LineWidth', 1.8, 'DisplayName', 'Altitude Control (Landing & Grasping)');
-    plot(t, simLog.act_stop,      'k--', 'LineWidth', 1.6, 'DisplayName', 'Vehicle Stop (Grasping)');
-    plot(t, simLog.act_tool,      'Color', [0.85 0.45 0], 'LineWidth', 1.6, 'DisplayName', 'Arm Tool (Grasping)');
-    addActionMarkers(t_landing, t_grasping, false);
-    ylim([-0.08, 1.15]);
-    ylabel('Activation [0, 1]', 'FontWeight', 'bold');
-    xlabel('Time [s]', 'FontWeight', 'bold');
-    title('All Task Activation Functions — Landing & Grasping Tasks');
-    styleLegend(legend('Location', 'northoutside', 'Orientation', 'horizontal', 'FontSize', 8.5));
-    styleAxes(ax);
+    % Trova SOLO gli istanti di inizio di "landing" e "grasping"
+    action_names = strtrim(string(simLog.action));
+    idx_landing  = find(action_names == "landing",  1, 'first');
+    idx_grasping = find(action_names == "grasping", 1, 'first');
+    switchIdx = [idx_landing, idx_grasping];
 
     % =====================================================================
-    % 2A. ALTITUDINE + LIMITI DELLA FUNZIONE DI ATTIVAZIONE
+    % Figure 4: Altitude & Depth
     % =====================================================================
-    % Ricava automaticamente le soglie [h_lower, h_upper] dalla curva di attivazione
-    navMask = (simLog.action == "safe_navigation");
-    alt_nav = simLog.altitude(navMask);
-    act_nav = simLog.act_alt_min(navMask);
-    inBand  = (act_nav > 0.05 & act_nav < 0.95);
+    figure(4); clf;
+    subplot(2,1,1);
+    plot(t, simLog.altitude, 'b-', 'LineWidth', 1.3);
+    hold on; grid on;
+    yline(h_upper, '--', 'Color', [0.85 0.45 0], 'LineWidth', 1.2);
+    yline(h_min,   'r--', 'Min Altitude (1.0 m)', 'LineWidth', 1.5, ...
+          'LabelVerticalAlignment', 'bottom', 'LabelHorizontalAlignment', 'left');
+    yline(0,       'k:',  'LineWidth', 1.1);
+    addSwitchLines(t, switchIdx, action_names, true);
+    hold off;
+    xlim([t(1), t(end) + 1.5]);
+    legend('h(t)', sprintf('h_{upper} = %.1f m', h_upper), sprintf('h_{min} = %.1f m', h_min), 'Seafloor');
+    ylabel('Altitude [m]');
+    title('Vehicle Altitude');
 
-    if nnz(inBand) >= 2
-        u = acos(2 * act_nav(inBand) - 1) / pi;
-        p = polyfit(u, alt_nav(inBand), 1);
-        h_lower = round(p(2), 2);
-        h_upper = round(p(1) + p(2), 2);
-    else
-        h_lower = 1.0;
-        h_upper = 1.5;
+    subplot(2,1,2);
+    plot(t, simLog.depth, 'LineWidth', 1.2);
+    hold on; grid on;
+    plot(t, simLog.desired_depth, '--', 'LineWidth', 1.2);
+    yline(-39.8, ':', 'LineWidth', 1.1);
+    addSwitchLines(t, switchIdx, action_names, false);
+    hold off;
+    xlim([t(1), t(end) + 1.5]);
+    legend('z(t)', 'z_{des}', 'z_{target}');
+    ylabel('Depth [m]');
+    title('Vehicle Depth vs Desired Depth');
+
+    % =====================================================================
+    % Figure 5: Alignment & Altitude Sequence
+    % =====================================================================
+    figure(5); clf;
+    subplot(2,1,1);
+    plot(t, simLog.align_angle_deg, 'LineWidth', 1.2);
+    hold on; grid on;
+    yline(0, ':', 'LineWidth', 1.1);
+    addSwitchLines(t, switchIdx, action_names, true);
+    hold off;
+    xlim([t(1), t(end) + 1.5]);
+    legend('\theta_{align} [deg]');
+    ylabel('Angle [deg]');
+    title('Alignment Misalignment Angle');
+
+    subplot(2,1,2);
+    plot(t, simLog.altitude, 'b-', 'LineWidth', 1.2);
+    hold on; grid on;
+    yline(h_min, 'r--', 'Min Altitude (1.0 m)', 'LineWidth', 1.5, ...
+          'LabelVerticalAlignment', 'bottom', 'LabelHorizontalAlignment', 'left');
+    yline(0, 'k:', 'LineWidth', 1.1);
+    addSwitchLines(t, switchIdx, action_names, false);
+    hold off;
+    xlim([t(1), t(end) + 1.5]);
+    legend('h(t) [m]', sprintf('h_{min} = %.1f m', h_min), 'Seafloor');
+    ylabel('Altitude [m]');
+    title('Vehicle Altitude');
+
+    % =====================================================================
+    % Figure 6: one subplot per task (identica nello stile a SimulationLogger)
+    % =====================================================================
+    tasks = { ...
+        'Vehicle Stop (Grasping)',               simLog.act_stop; ...
+        'Altitude Min (Safe Navigation)',        simLog.act_alt_min; ...
+        'Alignment to Target (Landing)',         simLog.act_alignment; ...
+        'Vehicle Orientation (Safe Navigation)', simLog.act_orientation; ...
+        'Altitude Control (Landing & Grasping)', simLog.act_alt_ctrl; ...
+        'Vehicle Position (Safe Navigation)',    simLog.act_position; ...
+        'Arm Tool (Grasping)',                   simLog.act_tool ...
+    };
+
+    figure(6); clf;
+    numTasks = size(tasks, 1);
+    for i = 1:numTasks
+        subplot(numTasks, 1, i);
+        plot(t, tasks{i, 2}, 'LineWidth', 1);
+        hold on; grid on;
+        ylim([-0.05, 1.1]);
+        xlim([t(1), t(end) + 1.5]);
+        addSwitchLines(t, switchIdx, action_names, i == 1);
+        hold off;
+
+        title(sprintf('Task %d (%s) Activations (diagonal)', i, tasks{i, 1}), 'Interpreter', 'none');
     end
-
-    figure('Name', '2A - Altitude & Activation Boundaries', 'Color', 'w', 'Position', [110, 110, 1150, 520]);
-    ax = axes; hold on; grid on;
-    plot(t, simLog.altitude, 'b-', 'LineWidth', 2.0, 'DisplayName', 'Vehicle Altitude h(t) [m]');
-    yline(h_upper, '--', 'Color', [0.85 0.45 0], 'LineWidth', 1.6, ...
-          'DisplayName', sprintf('Activation Start Threshold (h_{upper} = %.2f m)', h_upper));
-    yline(h_lower, 'r--', 'LineWidth', 1.8, ...
-          'DisplayName', sprintf('Minimum Safety Bound (h_{lower} = %.2f m)', h_lower));
-    yline(0, 'k:', 'LineWidth', 1.3, 'DisplayName', 'Seafloor Contact (h = 0 m)');
-    addActionMarkers(t_landing, t_grasping, true);
-    ylabel('Altitude [m]', 'FontWeight', 'bold');
-    xlabel('Time [s]', 'FontWeight', 'bold');
-    title('Vehicle Altitude & Minimum Altitude Activation Boundaries');
-    styleLegend(legend('Location', 'northoutside', 'NumColumns', 2, 'FontSize', 8.5));
-    styleAxes(ax);
-
-    % =====================================================================
-    % 2B. PROFONDITÀ (DEPTH) vs PROFONDITÀ DESIDERATA (DESIRED DEPTH)
-    % =====================================================================
-    figure('Name', '2B - Depth vs Desired Depth', 'Color', 'w', 'Position', [140, 140, 1150, 520]);
-    ax = axes; hold on; grid on;
-    plot(t, simLog.depth,         'b-',  'LineWidth', 2.0, 'DisplayName', 'Actual Vehicle Depth z(t) [m]');
-    plot(t, simLog.desired_depth, 'r--', 'LineWidth', 1.8, 'DisplayName', 'Desired Navigation Depth z_{des} = -38.0 m');
-    yline(-39.8, 'k:', 'LineWidth', 1.4, 'DisplayName', 'Target Seafloor Depth z_{target} = -39.8 m');
-    addActionMarkers(t_landing, t_grasping, true);
-    ylabel('Depth z [m]', 'FontWeight', 'bold');
-    xlabel('Time [s]', 'FontWeight', 'bold');
-    title('Vehicle Depth vs Desired Depth (Upward Deviation to Satisfy Altitude Bound)');
-    styleLegend(legend('Location', 'northoutside', 'Orientation', 'horizontal', 'FontSize', 8.5));
-    styleAxes(ax);
-
-    % =====================================================================
-    % 3. ALLINEAMENTO AL TARGET PRIMA DELL'ATTERRAGGIO SUL FONDALE
-    % =====================================================================
-    figure('Name', '3 - Alignment Before Landing', 'Color', 'w', 'Position', [170, 170, 1150, 680]);
-
-    ax = subplot(2, 1, 1); hold on; grid on;
-    plot(t, simLog.align_angle_deg, 'm-', 'LineWidth', 2.0, 'DisplayName', 'Heading Misalignment Angle \theta_{align} [deg]');
-    yline(0, 'k:', 'LineWidth', 1.2, 'HandleVisibility', 'off');
-    addActionMarkers(t_landing, t_grasping, true);
-    ylabel('Misalignment [deg]', 'FontWeight', 'bold');
-    title('Alignment to Target vs Seafloor Landing Sequence');
-    styleLegend(legend('Location', 'northoutside', 'Orientation', 'horizontal', 'FontSize', 8.5));
-    styleAxes(ax);
-
-    ax = subplot(2, 1, 2); hold on; grid on;
-    plot(t, simLog.altitude, 'b-', 'LineWidth', 2.0, 'DisplayName', 'Vehicle Altitude h(t) [m]');
-    yline(0, 'k:', 'LineWidth', 1.2, 'DisplayName', 'Seafloor (h = 0 m)');
-    addActionMarkers(t_landing, t_grasping, false);
-    ylabel('Altitude [m]', 'FontWeight', 'bold');
-    xlabel('Time [s]', 'FontWeight', 'bold');
-    title('Vehicle Altitude (Descent Completes After Alignment Converges to 0 deg)');
-    styleLegend(legend('Location', 'northoutside', 'Orientation', 'horizontal', 'FontSize', 8.5));
-    styleAxes(ax);
 end
 
-function addActionMarkers(t_landing, t_grasping, showLabel)
-    if ~isnan(t_landing)
+function addSwitchLines(t, switchIdx, action_names, showLabel)
+    for k = 1:length(switchIdx)
+        idx = switchIdx(k);
         if showLabel
-            xline(t_landing, '--k', 'Start Landing', 'Color', 'k', 'LineWidth', 1.5, ...
-                  'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
+            xline(t(idx), '--y', action_names(idx), ...
+                  'Interpreter', 'none', 'LineWidth', 1.4, ...
+                  'LabelVerticalAlignment', 'bottom', ...
+                  'LabelHorizontalAlignment', 'left', ...
+                  'HandleVisibility', 'off');
         else
-            xline(t_landing, '--k', 'Color', 'k', 'LineWidth', 1.5, 'HandleVisibility', 'off');
+            xline(t(idx), '--y', 'LineWidth', 1.4, ...
+                  'HandleVisibility', 'off');
         end
     end
-    if ~isnan(t_grasping)
-        if showLabel
-            xline(t_grasping, '-.k', 'Start Grasping', 'Color', 'k', 'LineWidth', 1.5, ...
-                  'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
-        else
-            xline(t_grasping, '-.k', 'Color', 'k', 'LineWidth', 1.5, 'HandleVisibility', 'off');
-        end
-    end
-end
-
-function styleAxes(ax)
-    set(ax, 'Color', 'w', 'XColor', 'k', 'YColor', 'k', ...
-            'GridColor', [0.75 0.75 0.75], 'GridAlpha', 0.7, 'Box', 'on');
-    ax.Title.Color  = 'k';
-    ax.XLabel.Color = 'k';
-    ax.YLabel.Color = 'k';
-end
-
-function styleLegend(lgd)
-    set(lgd, 'Color', 'w', 'TextColor', 'k', 'EdgeColor', [0.7 0.7 0.7]);
 end

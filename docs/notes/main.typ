@@ -1,57 +1,5 @@
-#set document(
-  title: "Cooperative Robotics",
-  author: "Enrico Simetti",
-)
-
-#set page(
-  paper: "a4",
-  margin: (x: 2.5cm, y: 2.5cm),
-  numbering: "1",
-)
-
-#set text(
-  font: "New Computer Modern",
-  size: 11pt,
-  lang: "en",
-)
-
-#set heading(numbering: "1.1.1")
-#set math.equation(numbering: "(1)")
-
-// Helper functions for clean Typst math formatting (zero LaTeX commands)
-#let t(x) = math.upright(x)
-#let transp = math.top
-#let pinv = math.hash
-#let dotp = math.bullet
-#let crossp = math.and
-#let defeq = $stretch(=)^Delta$
-#let frame(x) = $⟨#x⟩$
-#let pre(sup, sub, base) = $attach(#base, tl: #sup, bl: #sub)$
-#let preone(sup, base) = $attach(#base, tl: #sup)$
-#let preb(sub, base) = $attach(#base, bl: #sub)$
-
-// Title Page
-#align(center)[
-  #v(3cm)
-  #text(size: 24pt, weight: "bold")[COOPERATIVE ROBOTICS]
-  #v(0.5cm)
-  #text(size: 14pt)[v4.4 17-03-2023]
-  #v(2cm)
-  #text(size: 16pt, weight: "semibold")[Enrico Simetti]
-  #v(0.5cm)
-  #text(size: 12pt)[
-    DIBRIS - University of Genova \
-    ISME Interuniversity Research Center on Integrated Systems for Marine Environment \
-    Via Opera Pia 13, Genova, Italy \
-    `enrico.simetti@unige.it`
-  ]
-]
-
-#pagebreak()
-
-#outline(depth: 3, indent: auto)
-
-#pagebreak()
+#import "../../tools/coop_preamble.typ": *
+#show: apply_style
 
 = Introduction
 
@@ -2056,6 +2004,8 @@ At each sampling interval, the following steps are performed:
 
 If needed, internal interaction (squeezing/stretching) velocities $dot(overline(underline(x)))_(omega,i)$ can also be superimposed via the complementary projector:
 $ mat(dot(tilde(underline(x)))_"t,a"; dot(tilde(underline(x)))_"t,b") = H_"ab" (I - C^dagger C) mat(dot(hat(underline(x)))_t; dot(hat(underline(x)))_t) + H_"ab" C^dagger C mat(dot(overline(underline(x)))_(omega,a); dot(overline(underline(x)))_(omega,b)) $
+
+= Cooperative Path Following
 
 = Appendix A
 == Pseudo Inverses and SVD
